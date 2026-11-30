@@ -76,6 +76,7 @@
                 <div class="bio">
                     <p class="bio_text bio-vazia" id="bio_text">bio...</p>
                 </div>
+                <button id="btnEditarPerfil" type="button" style="display: none;">Editar perfil</button>
             </div>
         </div>
         <div class="cupons">
@@ -88,62 +89,136 @@
         const FOTO_PADRAO = "./sprites/userPng.png";
 
         async function iniciarPerfil() {
+            const params = new URLSearchParams(window.location.search);
+            const alvoUser = params.get("user")?.trim() || "";
+            const alvoId = params.get("id")?.trim() || "";
             const token = localStorage.getItem("token");
 
-            if (!token) {
+            const nomeEl = document.getElementById("username");
+            const emailEl = document.getElementById("user_email");
+            const imgEl = document.getElementById("user_pfp");
+            const bioEl = document.getElementById("bio_text");
+            const btnEditar = document.getElementById("btnEditarPerfil");
+
+            if (btnEditar) btnEditar.style.display = "none";
+
+            if (!alvoUser && !alvoId && !token) {
                 window.location.href = "painelLogin.html";
                 return;
             }
 
-            try {
-                const resposta = await fetch(`${AUTH_API_URL}/me`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "Authorization": `Bearer ${token}`
-                    },
-                    body: JSON.stringify({})
-                });
+            let usuarioLogado = null;
 
-                const dados = await resposta.json();
+            if (token) {
+                try {
+                    const respMe = await fetch(`${AUTH_API_URL}/me`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify({})
+                    });
 
-                if (!resposta.ok || !dados.usuario) {
+                    const dadosMe = await respMe.json();
+
+                    if (respMe.ok && dadosMe?.usuario) {
+                        usuarioLogado = dadosMe.usuario;
+                    }
+                } catch (erro) {
+                    console.warn("Não foi possível verificar sessão do visitante:", erro);
+                }
+            }
+
+            let perfilExibido = null;
+
+            if (alvoUser || alvoId) {
+                try {
+                    const respPerfil = await fetch(`${AUTH_API_URL}/perfil-publico`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            user: alvoUser || undefined,
+                            id: alvoId || undefined
+                        })
+                    });
+
+                    const dadosPerfil = await respPerfil.json();
+
+                    if (!respPerfil.ok || !dadosPerfil?.usuario) {
+                        if (nomeEl) nomeEl.textContent = "Perfil não encontrado.";
+                        if (emailEl) emailEl.style.display = "none";
+                        if (imgEl) imgEl.src = FOTO_PADRAO;
+                        if (bioEl) {
+                            bioEl.textContent = "bio...";
+                            bioEl.classList.add("bio-vazia");
+                        }
+                        return;
+                    }
+
+                    perfilExibido = dadosPerfil.usuario;
+                } catch (erro) {
+                    console.error("Erro ao carregar perfil público:", erro);
+                    return;
+                }
+            } else {
+                if (!usuarioLogado) {
                     localStorage.removeItem("token");
                     localStorage.removeItem("usuario");
                     window.location.href = "painelLogin.html";
                     return;
                 }
 
-                const u = dados.usuario;
-                const nomeEl = document.getElementById("username");
-                const emailEl = document.getElementById("user_email");
-                const imgEl = document.getElementById("user_pfp");
-                const bioEl = document.getElementById("bio_text");
+                perfilExibido = usuarioLogado;
+            }
 
-                if (nomeEl) nomeEl.textContent = `Nome: ${u.user}`;
-                if (emailEl) emailEl.textContent = `Email: ${u.email}`;
+            if (nomeEl) {
+                nomeEl.textContent = `Nome: ${perfilExibido.user}`;
+            }
 
-                if (imgEl) {
-                    imgEl.onerror = () => {
-                        imgEl.src = FOTO_PADRAO;
-                    };
-                    const foto = u.user_pfp_url;
-                    imgEl.src = foto && foto.trim() ? foto.trim() : FOTO_PADRAO;
+            if (emailEl) {
+                if (perfilExibido.email) {
+                    emailEl.style.display = "";
+                    emailEl.textContent = `Email: ${perfilExibido.email}`;
+                } else {
+                    emailEl.style.display = "none";
                 }
+            }
 
-                if (bioEl) {
-                    const bio = u.bio;
-                    if (bio && bio.trim()) {
-                        bioEl.textContent = bio.trim();
-                        bioEl.classList.remove("bio-vazia");
-                    } else {
-                        bioEl.textContent = "bio...";
-                        bioEl.classList.add("bio-vazia");
-                    }
+            if (imgEl) {
+                imgEl.onerror = () => {
+                    imgEl.src = FOTO_PADRAO;
+                };
+                const foto = perfilExibido.user_pfp_url;
+                imgEl.src = foto && foto.trim() ? foto.trim() : FOTO_PADRAO;
+            }
+
+            if (bioEl) {
+                const bio = perfilExibido.bio;
+                if (bio && bio.trim()) {
+                    bioEl.textContent = bio.trim();
+                    bioEl.classList.remove("bio-vazia");
+                } else {
+                    bioEl.textContent = "bio...";
+                    bioEl.classList.add("bio-vazia");
                 }
-            } catch (erro) {
-                console.error("Erro ao carregar perfil:", erro);
-                window.location.href = "painelLogin.html";
+            }
+
+            const ehDono =
+                Boolean(usuarioLogado) &&
+                ((perfilExibido.id !== undefined &&
+                    perfilExibido.id !== null &&
+                    usuarioLogado.id !== undefined &&
+                    usuarioLogado.id !== null &&
+                    Number(perfilExibido.id) === Number(usuarioLogado.id)) ||
+                    (perfilExibido.user &&
+                        usuarioLogado.user &&
+                        perfilExibido.user === usuarioLogado.user));
+
+            if (btnEditar) {
+                btnEditar.style.display = ehDono ? "inline-block" : "none";
             }
         }
 
