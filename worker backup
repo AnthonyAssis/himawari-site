@@ -1,0 +1,453 @@
+const ITERATIONS = 100000;
+const TOKEN_DURATION = 30 * 60;
+
+function json(data, status = 200, corsHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json; charset=UTF-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+function decodeBase64url(value) {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+
+function encodeJSON(value) {
+  return base64url(new TextEncoder().encode(JSON.stringify(value)));
+}
+
+function decodeJSON(value) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64url(value)));
+}
+
+async function getSigningKey(secret) {
+  if (!secret || secret.length < 32) {
+    throw new Error("JWT_SECRET não configurado corretamente.");
+  }
+
+  return crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"]
+  );
+}
+
+async function createToken(user, secret) {
+  const now = Math.floor(Date.now() / 1000);
+
+  const header = encodeJSON({
+    alg: "HS256",
+    typ: "JWT",
+  });
+
+  const payload = encodeJSON({
+    sub: String(user.id),
+    user: user.user,
+    email: user.email,
+    admin: user.admin,
+    iat: now,
+    exp: now + TOKEN_DURATION,
+  });
+
+  const content = `${header}.${payload}`;
+  const key = await getSigningKey(secret);
+
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(content)
+  );
+
+  return `${content}.${base64url(new Uint8Array(signature))}`;
+}
+
+async function verifyToken(token, secret) {
+  try {
+    if (typeof token !== "string" || token.length > 4096) return null;
+
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+
+    const [headerPart, payloadPart, signaturePart] = parts;
+    const header = decodeJSON(headerPart);
+
+    if (header.alg !== "HS256" || header.typ !== "JWT") {
+      return null;
+    }
+
+    const key = await getSigningKey(secret);
+
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      decodeBase64url(signaturePart),
+      new TextEncoder().encode(`${headerPart}.${payloadPart}`)
+    );
+
+    if (!valid) return null;
+
+    const payload = decodeJSON(payloadPart);
+    const now = Math.floor(Date.now() / 1000);
+
+    if (
+      !payload.sub ||
+      !Number.isInteger(payload.exp) ||
+      !Number.isInteger(payload.iat) ||
+      payload.iat > now + 60 ||
+      payload.exp <= now ||
+      payload.exp - payload.iat > TOKEN_DURATION
+    ) {
+      return null;
+    }
+
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function getRequestToken(request, body) {
+  const authorization = request.headers.get("Authorization") || "";
+
+  if (authorization.startsWith("Bearer ")) {
+    return authorization.slice(7).trim();
+  }
+
+  return body?.token || null;
+}
+
+function toBase64(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function fromBase64(value) {
+  return Uint8Array.from(atob(value), c => c.charCodeAt(0));
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt,
+      iterations: ITERATIONS,
+    },
+    key,
+    256
+  );
+
+  return `pbkdf2$${ITERATIONS}$${toBase64(salt)}$${toBase64(
+    new Uint8Array(bits)
+  )}`;
+}
+
+async function verifyPassword(password, storedPassword) {
+  if (!storedPassword.startsWith("pbkdf2$")) {
+    return storedPassword === password;
+  }
+
+  try {
+    const parts = storedPassword.split("$");
+    if (parts.length !== 4) return false;
+
+    const iterations = Number(parts[1]);
+
+    if (iterations !== ITERATIONS) return false;
+
+    const salt = fromBase64(parts[2]);
+    const expected = fromBase64(parts[3]);
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+
+    const actual = new Uint8Array(
+      await crypto.subtle.deriveBits(
+        {
+          name: "PBKDF2",
+          hash: "SHA-256",
+          salt,
+          iterations,
+        },
+        key,
+        expected.length * 8
+      )
+    );
+
+    if (actual.length !== expected.length) return false;
+
+    let difference = 0;
+    for (let i = 0; i < actual.length; i++) {
+      difference |= actual[i] ^ expected[i];
+    }
+
+    return difference === 0;
+  } catch {
+    return false;
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Vary": "Origin",
+    };
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    const url = new URL(request.url);
+    const route = url.pathname;
+
+    const allowedRoutes = ["/login", "/registro", "/renovar", "/me"];
+
+    if (!allowedRoutes.includes(route)) {
+      return json({ erro: "Rota não encontrada." }, 404, corsHeaders);
+    }
+
+    if (request.method !== "POST") {
+      return json({ erro: "Método não permitido." }, 405, corsHeaders);
+    }
+
+    try {
+      const body = await request.json();
+
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json({ erro: "Dados inválidos." }, 400, corsHeaders);
+      }
+
+      if (route === "/renovar" || route === "/me") {
+        const tokenRecebido = getRequestToken(request, body);
+
+        const payload = await verifyToken(
+          tokenRecebido,
+          env.JWT_SECRET
+        );
+
+        if (!payload) {
+          return json(
+            { erro: "Sessão expirada ou token inválido. Faça login novamente." },
+            401,
+            corsHeaders
+          );
+        }
+
+        const account = await env.DB.prepare(
+          `SELECT id_user, user, email, admin, user_pfp_url, bio
+           FROM Usuario WHERE id_user = ? LIMIT 1`
+        )
+          .bind(Number(payload.sub))
+          .first();
+
+        if (!account) {
+          return json({ erro: "Usuário não encontrado." }, 401, corsHeaders);
+        }
+
+        const usuario = {
+          id: account.id_user,
+          user: account.user,
+          email: account.email,
+          admin: account.admin === 1,
+          user_pfp_url: account.user_pfp_url,
+          bio: account.bio,
+        };
+
+        if (route === "/me") {
+          return json(
+            { sucesso: true, usuario },
+            200,
+            corsHeaders
+          );
+        }
+
+        const token = await createToken(usuario, env.JWT_SECRET);
+
+        return json(
+          {
+            sucesso: true,
+            token,
+            expiraEm: TOKEN_DURATION,
+            usuario,
+          },
+          200,
+          corsHeaders
+        );
+      }
+
+      const user =
+        typeof body.user === "string" ? body.user.trim() : "";
+
+      const email =
+        typeof body.email === "string"
+          ? body.email.trim().toLowerCase()
+          : "";
+
+      const password =
+        typeof body.password === "string" ? body.password : "";
+
+      if (!user || !email || !password) {
+        return json(
+          { erro: "Preencha todos os campos." },
+          400,
+          corsHeaders
+        );
+      }
+
+      if (route === "/registro") {
+        if (user.length < 3 || user.length > 50) {
+          return json(
+            { erro: "O usuário deve ter entre 3 e 50 caracteres." },
+            400,
+            corsHeaders
+          );
+        }
+
+        if (
+          email.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        ) {
+          return json(
+            { erro: "Informe um e-mail válido." },
+            400,
+            corsHeaders
+          );
+        }
+
+        if (password.length < 8) {
+          return json(
+            { erro: "A senha deve ter pelo menos 8 caracteres." },
+            400,
+            corsHeaders
+          );
+        }
+
+        const existing = await env.DB.prepare(
+          "SELECT id_user FROM Usuario WHERE email = ? LIMIT 1"
+        )
+          .bind(email)
+          .first();
+
+        if (existing) {
+          return json(
+            { erro: "Este e-mail já está cadastrado." },
+            409,
+            corsHeaders
+          );
+        }
+
+        const passwordHash = await hashPassword(password);
+
+        await env.DB.prepare(
+          "INSERT INTO Usuario (user, email, password) VALUES (?, ?, ?)"
+        )
+          .bind(user, email, passwordHash)
+          .run();
+
+        return json(
+          { sucesso: true, mensagem: "Conta criada com sucesso!" },
+          201,
+          corsHeaders
+        );
+      }
+
+      const resultado = await env.DB.prepare(
+        `SELECT id_user, user, email, password, admin, user_pfp_url, bio
+         FROM Usuario
+         WHERE user = ? AND email = ?
+         LIMIT 1`
+      )
+        .bind(user, email)
+        .first();
+
+      if (
+        !resultado ||
+        !(await verifyPassword(password, resultado.password))
+      ) {
+        return json(
+          { erro: "Usuário, email ou senha incorretos." },
+          401,
+          corsHeaders
+        );
+      }
+
+      if (!resultado.password.startsWith("pbkdf2$")) {
+        const passwordHash = await hashPassword(password);
+
+        await env.DB.prepare(
+          "UPDATE Usuario SET password = ? WHERE id_user = ?"
+        )
+          .bind(passwordHash, resultado.id_user)
+          .run();
+      }
+
+      const usuario = {
+        id: resultado.id_user,
+        user: resultado.user,
+        email: resultado.email,
+        admin: resultado.admin === 1,
+        user_pfp_url: resultado.user_pfp_url,
+        bio: resultado.bio,
+      };
+
+      const token = await createToken(usuario, env.JWT_SECRET);
+
+      return json(
+        {
+          sucesso: true,
+          mensagem: "Login realizado com sucesso.",
+          token,
+          expiraEm: TOKEN_DURATION,
+          usuario,
+        },
+        200,
+        corsHeaders
+      );
+    } catch (error) {
+      console.error("Erro no Worker:", error);
+
+      return json(
+        { erro: "Erro interno ao processar a solicitação." },
+        500,
+        corsHeaders
+      );
+    }
+  },
+};
