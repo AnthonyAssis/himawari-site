@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfil</title>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cause:wght@100..900&family=Chango&family=Coiny&family=Walter+Turncoat&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Indie+Flower&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="perfil.css">
+    <link rel="shortcut icon" href="/sprites/favicon.png" type="image/x-icon">
+</head>
+
+<body>
+    <nav>
+        <a id="logobtn" href="#home"><img src="/sprites/favicon.png" id="logo"></a>
+        <div id="dropdownContainer">
+            <button id="dropdownTrigger">
+                <img src="./sprites/userPng.png" alt="Dropdown Trigger">
+            </button>
+
+            <div id="dropdownMenu">
+                <a href="painelLogin.html">Login</a>
+                <a href="painelRegistro.html">Registrar</a>
+            </div>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const dropdownTrigger = document.getElementById('dropdownTrigger');
+                const dropdownMenu = document.getElementById('dropdownMenu');
+
+                dropdownTrigger.addEventListener('click', function (event) {
+                    event.stopPropagation();
+
+                    dropdownMenu.classList.toggle('open');
+                });
+
+                document.addEventListener('click', function (event) {
+                    if (!document.getElementById('dropdownContainer').contains(event.target)) {
+                        dropdownMenu.classList.remove('open');
+                    }
+                });
+            });
+        </script>
+        <ul>
+            <a href="index.html#home">
+                <li>Home</li>
+            </a>
+            <a href="index.html#sobre">
+                <li>Sobre</li>
+            </a>
+            <a href="index.html#cardapio">
+                <li>Cardápio</li>
+            </a>
+            <a href="index.html#mural">
+                <li>Mural</li>
+            </a>
+            <a href="index.html">
+                <li>Contato</li>
+            </a>
+            <a href="buscarPerfis.html">
+                <li><img src="sprites/lupa.png" alt="lupapng" id="lupa"></li>
+            </a>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <div class="user_info">
+            <img src="./sprites/userPng.png" alt="Foto de perfil" id="user_pfp">
+            <div class="userInfo_container">
+                <div class="text_info">
+                    <p class="username" id="username"></p>
+                    <p class="user_email" id="user_email"></p> <br>
+                </div>
+                <div class="bio">
+                    <p class="bio_text bio-vazia" id="bio_text">bio...</p>
+                </div>
+                <button id="btnEditarPerfil" type="button" style="display: none;">Editar perfil</button>
+
+                <div id="formEditarPerfil" style="display: none;">
+                    <label for="inputFotoUrl">URL da foto de perfil:</label>
+                    <input type="text" id="inputFotoUrl" placeholder="https://...">
+
+                    <label for="inputBio">Bio:</label>
+                    <textarea id="inputBio" maxlength="300" placeholder="Escreva sua bio..."></textarea>
+
+                    <div class="acoes-edicao">
+                        <button id="btnSalvarPerfil" type="button">Salvar</button>
+                        <button id="btnCancelarEdicao" type="button">Cancelar</button>
+                        <span id="statusEdicao"></span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="cupons">
+
+        </div>
+    </div>
+
+    <script>
+        const AUTH_API_URL = "https://shy-moon-2b8e.00001112422687sp.workers.dev";
+        const FOTO_PADRAO = "./sprites/userPng.png";
+        let perfilAtual = null;
+
+        function escaparHtmlCupom(texto) {
+            return String(texto ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderizarPerfil(perfil) {
+            perfilAtual = perfil;
+
+            const nomeEl = document.getElementById("username");
+            const emailEl = document.getElementById("user_email");
+            const imgEl = document.getElementById("user_pfp");
+            const bioEl = document.getElementById("bio_text");
+
+            if (nomeEl) {
+                nomeEl.textContent = `Nome: ${perfil.user}`;
+            }
+
+            if (emailEl) {
+                if (perfil.email) {
+                    emailEl.style.display = "";
+                    emailEl.textContent = `Email: ${perfil.email}`;
+                } else {
+                    emailEl.style.display = "none";
+                }
+            }
+
+            if (imgEl) {
+                imgEl.onerror = () => {
+                    imgEl.src = FOTO_PADRAO;
+                };
+                const foto = perfil.user_pfp_url;
+                imgEl.src = foto && foto.trim() ? foto.trim() : FOTO_PADRAO;
+            }
+
+            if (bioEl) {
+                const bio = perfil.bio;
+                if (bio && bio.trim()) {
+                    bioEl.textContent = bio.trim();
+                    bioEl.classList.remove("bio-vazia");
+                } else {
+                    bioEl.textContent = "bio...";
+                    bioEl.classList.add("bio-vazia");
+                }
+            }
+        }
+
+        function setMsgCupom(texto, cor = "#fddb82") {
+            const el = document.getElementById("msgCupom");
+            if (!el) return;
+            el.textContent = texto;
+            el.style.color = cor;
+        }
+
+        function renderCupons(cupons) {
+            const lista = document.getElementById("listaCupons");
+            if (!lista) return;
+
+            if (!Array.isArray(cupons) || cupons.length === 0) {
+                lista.innerHTML = `<p style="color:#fbf0d7;margin:0;">Nenhum cupom coletado ainda.</p>`;
+                return;
+            }
+
+            lista.innerHTML = cupons.map((c) => {
+                const jaUsado = Boolean(c.data_uso_cupom && String(c.data_uso_cupom).trim() !== "");
+                const ativo = Number(c.ativo) === 1 || c.ativo === true;
+
+                let statusTexto = "Inativo";
+                let statusClasse = "inativo";
+
+                if (jaUsado) {
+                    statusTexto = "Usado";
+                    statusClasse = "usado";
+                } else if (ativo) {
+                    statusTexto = "Ativo";
+                    statusClasse = "ativo";
+                }
+
+                const dataFormatada = jaUsado
+                    ? new Date(c.data_uso_cupom).toLocaleDateString("pt-BR")
+                    : "";
+
+                return `
+                    <div
+                        class="cupom-card"
+                        data-id-cupom="${escaparHtmlCupom(c.id_cupom)}"
+                        data-usado="${jaUsado ? "1" : "0"}"
+                        data-ativo="${ativo ? "1" : "0"}"
+                    >
+                        <h3 class="cupom-card-codigo">${escaparHtmlCupom(c.nome_cupom)}</h3>
+                        <p class="cupom-card-desconto">Desconto: ${escaparHtmlCupom(c.desconto)}</p>
+                        <span class="cupom-card-status ${statusClasse}">${statusTexto}</span>
+                        ${jaUsado && dataFormatada !== "Invalid Date" ? `<small style="opacity:0.8;">Usado em ${dataFormatada}</small>` : ""}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        async function buscarEExibirCupons(token) {
+            try {
+                const resp = await fetch(`${AUTH_API_URL}/cupons/meus`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: JSON.stringify({})
+                });
+
+                const dados = await resp.json();
+                if (!resp.ok) {
+                    setMsgCupom(dados.erro || "Erro ao carregar cupons.", "#ff9e9e");
+                    return;
+                }
+
+                renderCupons(dados.cupons || []);
+            } catch {
+                setMsgCupom("Erro ao buscar cupons.", "#ff9e9e");
+            }
+        }
+
+        async function carregarCuponsPerfil(ehDono) {
+            const box = document.querySelector(".cupons");
+            const token = localStorage.getItem("token");
+
+            if (!box) return;
+
+            if (!ehDono || !token) {
+                box.classList.remove("visivel");
+                box.innerHTML = "";
+                return;
+            }
+
+            box.classList.add("visivel");
+            box.innerHTML = `
+                <h2>Meus Cupons</h2>
+                <form id="formCupom" class="form-cupom">
+                    <input type="text" id="inputCupom" placeholder="Digite o código do cupom" autocomplete="off">
+                    <button type="submit">Resgatar</button>
+                </form>
+                <p id="msgCupom"></p>
+                <div id="listaCupons" class="cards-cupons"></div>
+            `;
+
+            const formCupom = document.getElementById("formCupom");
+            const btnCupom = formCupom.querySelector('button[type="submit"]');
+            const listaCupons = document.getElementById("listaCupons");
+
+            formCupom.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const input = document.getElementById("inputCupom");
+                const codigo = input.value.trim();
+
+                if (!codigo) {
+                    setMsgCupom("Digite um código de cupom.", "#ff9e9e");
+                    return;
+                }
+
+                btnCupom.disabled = true;
+
+                try {
+                    const resp = await fetch(`${AUTH_API_URL}/cupons/resgatar`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ codigo })
+                    });
+
+                    const dados = await resp.json();
+
+                    if (!resp.ok) {
+                        setMsgCupom(dados.erro || "Cupom inválido ou inativo.", "#ff9e9e");
+                        return;
+                    }
+
+                    input.value = "";
+                    setMsgCupom(dados.mensagem || "Cupom coletado!", "#a8f0a8");
+                    await buscarEExibirCupons(token);
+                } catch {
+                    setMsgCupom("Erro ao resgatar cupom.", "#ff9e9e");
+                } finally {
+                    btnCupom.disabled = false;
+                }
+            });
+
+            listaCupons.addEventListener("click", async (e) => {
+                const card = e.target.closest(".cupom-card");
+                if (!card) return;
+
+                const idCupom = Number(card.dataset.idCupom);
+                const jaUsado = card.dataset.usado === "1";
+                const ativo = card.dataset.ativo === "1";
+
+                if (jaUsado) {
+                    setMsgCupom("Este cupom já foi utilizado.", "#ff9e9e");
+                    return;
+                }
+
+                if (!ativo) {
+                    setMsgCupom("Este cupom está inativo e não pode ser utilizado.", "#ff9e9e");
+                    return;
+                }
+
+                const confirmar = window.confirm("deseja utilizar o cupom?");
+                if (!confirmar) return;
+
+                try {
+                    const resp = await fetch(`${AUTH_API_URL}/cupons/usar`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ id_cupom: idCupom })
+                    });
+
+                    const dados = await resp.json();
+
+                    if (!resp.ok) {
+                        setMsgCupom(dados.erro || "Não foi possível utilizar o cupom.", "#ff9e9e");
+                        return;
+                    }
+
+                    setMsgCupom(dados.mensagem || "Cupom utilizado com sucesso!", "#a8f0a8");
+                    await buscarEExibirCupons(token);
+                } catch {
+                    setMsgCupom("Erro ao utilizar o cupom.", "#ff9e9e");
+                }
+            });
+
+            await buscarEExibirCupons(token);
+        }
+
+        async function iniciarPerfil() {
+            const params = new URLSearchParams(window.location.search);
+            const alvoUser = params.get("user")?.trim() || "";
+            const alvoId = params.get("id")?.trim() || "";
+            const token = localStorage.getItem("token");
+
+            const nomeEl = document.getElementById("username");
+            const emailEl = document.getElementById("user_email");
+            const imgEl = document.getElementById("user_pfp");
+            const bioEl = document.getElementById("bio_text");
+            const btnEditar = document.getElementById("btnEditarPerfil");
+            const formEditar = document.getElementById("formEditarPerfil");
+            const inputFoto = document.getElementById("inputFotoUrl");
+            const inputBio = document.getElementById("inputBio");
+            const btnSalvar = document.getElementById("btnSalvarPerfil");
+            const btnCancelar = document.getElementById("btnCancelarEdicao");
+            const statusEdicao = document.getElementById("statusEdicao");
+
+            if (btnEditar) btnEditar.style.display = "none";
+            if (formEditar) formEditar.style.display = "none";
+
+            if (!alvoUser && !alvoId && !token) {
+                window.location.href = "painelLogin.html";
+                return;
+            }
+
+            let usuarioLogado = null;
+
+            if (token) {
+                try {
+                    const respMe = await fetch(`${AUTH_API_URL}/me`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify({})
+                    });
+
+                    const dadosMe = await respMe.json();
+
+                    if (respMe.ok && dadosMe?.usuario) {
+                        usuarioLogado = dadosMe.usuario;
+                    }
+                } catch (erro) {
+                    console.warn("Não foi possível verificar sessão do visitante:", erro);
+                }
+            }
+
+            let perfilExibido = null;
+
+            if (alvoUser || alvoId) {
+                try {
+                    const respPerfil = await fetch(`${AUTH_API_URL}/perfil-publico`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            user: alvoUser || undefined,
+                            id: alvoId || undefined
+                        })
+                    });
+
+                    const dadosPerfil = await respPerfil.json();
+
+                    if (!respPerfil.ok || !dadosPerfil?.usuario) {
+                        if (nomeEl) nomeEl.textContent = "Perfil não encontrado.";
+                        if (emailEl) emailEl.style.display = "none";
+                        if (imgEl) imgEl.src = FOTO_PADRAO;
+                        if (bioEl) {
+                            bioEl.textContent = "bio...";
+                            bioEl.classList.add("bio-vazia");
+                        }
+                        return;
+                    }
+
+                    perfilExibido = dadosPerfil.usuario;
+                } catch (erro) {
+                    console.error("Erro ao carregar perfil público:", erro);
+                    return;
+                }
+            } else {
+                if (!usuarioLogado) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("usuario");
+                    window.location.href = "painelLogin.html";
+                    return;
+                }
+
+                perfilExibido = usuarioLogado;
+            }
+
+            renderizarPerfil(perfilExibido);
+
+            const ehDono =
+                Boolean(usuarioLogado) &&
+                ((perfilExibido.id !== undefined &&
+                    perfilExibido.id !== null &&
+                    usuarioLogado.id !== undefined &&
+                    usuarioLogado.id !== null &&
+                    Number(perfilExibido.id) === Number(usuarioLogado.id)) ||
+                    (perfilExibido.user &&
+                        usuarioLogado.user &&
+                        perfilExibido.user === usuarioLogado.user));
+
+            await carregarCuponsPerfil(ehDono);
+
+            if (btnEditar && ehDono) {
+                btnEditar.style.display = "inline-block";
+
+                btnEditar.addEventListener("click", () => {
+                    if (inputFoto) inputFoto.value = perfilAtual?.user_pfp_url || "";
+                    if (inputBio) inputBio.value = perfilAtual?.bio || "";
+                    if (statusEdicao) statusEdicao.textContent = "";
+                    if (formEditar) formEditar.style.display = "block";
+                    btnEditar.style.display = "none";
+                });
+            }
+
+            if (btnCancelar) {
+                btnCancelar.addEventListener("click", () => {
+                    if (formEditar) formEditar.style.display = "none";
+                    if (btnEditar && ehDono) btnEditar.style.display = "inline-block";
+                });
+            }
+
+            if (btnSalvar) {
+                btnSalvar.addEventListener("click", async () => {
+                    const tokenAtual = localStorage.getItem("token");
+                    if (!tokenAtual) {
+                        window.location.href = "painelLogin.html";
+                        return;
+                    }
+
+                    btnSalvar.disabled = true;
+                    if (statusEdicao) statusEdicao.textContent = "Salvando...";
+
+                    try {
+                        const resp = await fetch(`${AUTH_API_URL}/perfil/editar`, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "Authorization": `Bearer ${tokenAtual}`
+                            },
+                            body: JSON.stringify({
+                                user_pfp_url: inputFoto ? inputFoto.value.trim() : "",
+                                bio: inputBio ? inputBio.value.trim() : ""
+                            })
+                        });
+
+                        const dados = await resp.json();
+
+                        if (!resp.ok || !dados?.usuario) {
+                            if (statusEdicao) {
+                                statusEdicao.textContent = dados?.erro || "Erro ao salvar.";
+                            }
+                            btnSalvar.disabled = false;
+                            return;
+                        }
+
+                        renderizarPerfil(dados.usuario);
+                        localStorage.setItem("usuario", JSON.stringify(dados.usuario));
+
+                        if (formEditar) formEditar.style.display = "none";
+                        if (btnEditar && ehDono) btnEditar.style.display = "inline-block";
+                    } catch (erro) {
+                        console.error("Erro ao salvar perfil:", erro);
+                        if (statusEdicao) statusEdicao.textContent = "Erro de conexão.";
+                    } finally {
+                        btnSalvar.disabled = false;
+                    }
+                });
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", iniciarPerfil);
+    </script>
+    <script src="auth.js"></script>
+</body>
+
+</html>
