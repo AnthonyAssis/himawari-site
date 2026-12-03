@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Admin - Cafeteria Himawari</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cause:wght@100..900&family=Chango&family=Walter+Turncoat&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="PainelAdmin.css">
+    <link rel="shortcut icon" href="/sprites/favicon.png" type="image/x-icon">
+</head>
+
+<body>
+    <aside class="menu">
+        <div class="profile">
+            <img id="adminPfp" src="./sprites/userPng.png" alt="Admin">
+            <span id="adminNome">Carregando...</span>
+        </div>
+
+        <nav class="menu-links">
+            <button type="button" class="nav-btn ativo" data-secao="inicio">Início</button>
+            <button type="button" class="nav-btn" data-secao="mural">Mural</button>
+            <button type="button" class="nav-btn" data-secao="cardapio">Cardápio</button>
+            <button type="button" class="nav-btn" data-secao="cupons">Cupons</button>
+            <a href="index.html">Voltar ao site</a>
+        </nav>
+    </aside>
+
+    <main class="conteudo">
+        <header class="saudacao">
+            <h1>Bem-vindo, administrador!</h1>
+            <p id="feedbackAdmin" class="feedback"></p>
+        </header>
+
+
+        <section id="secao-inicio" class="secao ativo">
+            <div class="grid-resumo">
+                <div class="card-box prod_recentes">
+                    <h2>Produtos adicionados recentemente</h2>
+                    <ul id="listaProdRecentes" class="lista-resumo"></ul>
+                </div>
+                <div class="card-box cupons_recentes">
+                    <h2>Cupons ativos</h2>
+                    <ul id="listaCuponsAtivos" class="lista-resumo"></ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="secao-mural" class="secao">
+            <div class="grid-duplo">
+                <form id="formCriarMural" class="card-box form-box">
+                    <h2>Adicionar desenho ao mural</h2>
+                    <label for="muralArtista">Nome do artista</label>
+                    <input type="text" id="muralArtista" required placeholder="Ex: Yukiko">
+
+                    <label for="muralData">Data de adição do desenho</label>
+                    <input type="date" id="muralData" required>
+
+                    <label for="muralImgUrl">URL da imagem do desenho</label>
+                    <input type="url" id="muralImgUrl" required placeholder="https://...">
+
+                    <button type="submit" class="btn-primario">Adicionar ao mural</button>
+                </form>
+
+                <form id="formEditarMural" class="card-box form-box">
+                    <h2>Editar desenho do mural</h2>
+                    <label for="selectEditarMural">Escolher desenho</label>
+                    <select id="selectEditarMural">
+                        <option value="">-- Selecione --</option>
+                    </select>
+
+                    <label for="editMuralArtista">Nome do artista</label>
+                    <input type="text" id="editMuralArtista" required>
+
+                    <label for="editMuralData">Data de adição do desenho</label>
+                    <input type="date" id="editMuralData" required>
+
+                    <label for="editMuralImgUrl">URL da imagem do desenho</label>
+                    <input type="url" id="editMuralImgUrl" required>
+
+                    <button type="submit" class="btn-secundario">Salvar alterações do desenho</button>
+                    <button type="button" id="btnRemoverMural" class="btn-perigo">Remover desenho</button>
+                </form>
+            </div>
+        </section>
+
+        <section id="secao-cardapio" class="secao">
+            <div class="grid-duplo">
+                <form id="formCriarCardapio" class="card-box form-box">
+                    <h2>Adicionar item ao cardápio</h2>
+                    <label for="cardapioNome">Nome do item</label>
+                    <input type="text" id="cardapioNome" required placeholder="Ex: Chocottino">
+
+                    <label for="cardapioPreco">Preço (R$)</label>
+                    <input type="number" step="0.01" min="0" id="cardapioPreco" required placeholder="15.50">
+
+                    <label for="cardapioIngredientes">Ingredientes</label>
+                    <textarea id="cardapioIngredientes" rows="3" required
+                        placeholder="Ex: Café espresso, leite vaporizado, chocolate"></textarea>
+
+                    <label for="cardapioTempo">Tempo de preparo (min)</label>
+                    <input type="number" min="1" id="cardapioTempo" required placeholder="5">
+
+                    <label for="cardapioImgUrl">URL da imagem do item</label>
+                    <input type="url" id="cardapioImgUrl" required placeholder="https://...">
+
+                    <button type="submit" class="btn-primario">Adicionar ao cardápio</button>
+                </form>
+
+                <form id="formEditarCardapio" class="card-box form-box">
+                    <h2>Editar item do cardápio</h2>
+                    <label for="selectEditarCardapio">Escolher item</label>
+                    <select id="selectEditarCardapio">
+                        <option value="">-- Selecione --</option>
+                    </select>
+
+                    <label for="editCardapioNome">Nome do item</label>
+                    <input type="text" id="editCardapioNome" required>
+
+                    <label for="editCardapioPreco">Preço (R$)</label>
+                    <input type="number" step="0.01" min="0" id="editCardapioPreco" required>
+
+                    <label for="editCardapioIngredientes">Ingredientes</label>
+                    <textarea id="editCardapioIngredientes" rows="3" required></textarea>
+
+                    <label for="editCardapioTempo">Tempo de preparo (min)</label>
+                    <input type="number" min="1" id="editCardapioTempo" required>
+
+                    <label for="editCardapioImgUrl">URL da imagem do item</label>
+                    <input type="url" id="editCardapioImgUrl" required>
+
+                    <button type="submit" class="btn-secundario">Salvar alterações do item</button>
+                    <button type="button" id="btnRemoverCardapio" class="btn-perigo">Remover item</button>
+                </form>
+            </div>
+        </section>
+
+        <section id="secao-cupons" class="secao">
+            <div class="grid-duplo">
+                <form id="formCriarCupom" class="card-box form-box">
+                    <h2>Criar cupom</h2>
+                    <label for="cupomNome">Nome do cupom</label>
+                    <input type="text" id="cupomNome" required placeholder="Ex: GIRASSOL10">
+
+                    <label for="cupomDesconto">Desconto (ex: 10 para 10% ou valor)</label>
+                    <input type="number" step="0.01" min="0" id="cupomDesconto" required placeholder="10">
+
+                    <label class="checkbox-linha">
+                        <input type="checkbox" id="cupomAtivo" checked>
+                        Cupom ativo
+                    </label>
+
+                    <button type="submit" class="btn-primario">Criar cupom</button>
+                </form>
+
+                <form id="formEditarCupom" class="card-box form-box">
+                    <h2>Editar cupom</h2>
+                    <label for="selectEditarCupom">Escolher cupom</label>
+                    <select id="selectEditarCupom">
+                        <option value="">-- Selecione --</option>
+                    </select>
+
+                    <label for="editCupomNome">Nome do cupom</label>
+                    <input type="text" id="editCupomNome" required>
+
+                    <label for="editCupomDesconto">Desconto</label>
+                    <input type="number" step="0.01" min="0" id="editCupomDesconto" required>
+
+                    <label class="checkbox-linha">
+                        <input type="checkbox" id="editCupomAtivo">
+                        Cupom ativo
+                    </label>
+
+                    <button type="submit" class="btn-secundario">Salvar alterações do cupom</button>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const ADMIN_API_URL = "https://admin-worker.00001112422687sp.workers.dev";
+        let estadoAdmin = { mural: [], cardapio: [], cupons: [] };
+
+        function mostrarFeedback(msg, erro = false) {
+            const el = document.getElementById("feedbackAdmin");
+            if (!el) return;
+            el.textContent = msg;
+            el.style.color = erro ? "#9e1b1b" : "#2f6b2f";
+        }
+
+        function headersAuth() {
+            const token = localStorage.getItem("token");
+            return {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+            };
+        }
+
+        async function carregarDadosAdmin() {
+            const token = localStorage.getItem("token");
+            if (!token) {
+                window.location.href = "painelLogin.html";
+                return;
+            }
+
+            try {
+                const resp = await fetch(`${ADMIN_API_URL}/admin/resumo`, {
+                    method: "GET",
+                    headers: headersAuth()
+                });
+
+                const dados = await resp.json();
+
+                if (resp.status === 401 || resp.status === 403 || !dados?.admin) {
+                    window.location.href = "index.html";
+                    return;
+                }
+
+                if (!resp.ok) {
+                    mostrarFeedback(dados.erro || "Erro ao carregar dados do admin.", true);
+                    return;
+                }
+
+                estadoAdmin = {
+                    mural: dados.mural || [],
+                    cardapio: dados.cardapio || [],
+                    cupons: dados.cupons || []
+                };
+
+                document.getElementById("adminNome").textContent = dados.admin.user || "Admin";
+                if (dados.admin.user_pfp_url) {
+                    document.getElementById("adminPfp").src = dados.admin.user_pfp_url;
+                }
+
+                renderizarResumo();
+                popularSelectsEdicao();
+            } catch (err) {
+                console.error(err);
+                mostrarFeedback("Não foi possível conectar ao Worker de admin.", true);
+            }
+        }
+
+        function renderizarResumo() {
+            const listaProd = document.getElementById("listaProdRecentes");
+            const listaCupons = document.getElementById("listaCuponsAtivos");
+
+            const recentes = estadoAdmin.cardapio.slice(0, 6);
+            listaProd.innerHTML = recentes.length
+                ? recentes.map(p => `<li><strong>${p.nome_item}</strong> — R$ ${Number(p.preco_item).toFixed(2)}</li>`).join("")
+                : "<li>Nenhum produto cadastrado.</li>";
+
+            const ativos = estadoAdmin.cupons.filter(c => Number(c.ativo) === 1);
+            listaCupons.innerHTML = ativos.length
+                ? ativos.map(c => `<li><strong>${c.nome_cupom}</strong> — ${c.desconto}</li>`).join("")
+                : "<li>Nenhum cupom ativo no momento.</li>";
+        }
+
+        function popularSelectsEdicao() {
+            const selMural = document.getElementById("selectEditarMural");
+            const prevMural = selMural.value;
+            selMural.innerHTML = `<option value="">-- Selecione um desenho --</option>` +
+                estadoAdmin.mural.map(m => `<option value="${m.id_desenho}">#${m.id_desenho} - ${m.artista} (${m.data_desenho})</option>`).join("");
+            if (prevMural) selMural.value = prevMural;
+
+            const selCardapio = document.getElementById("selectEditarCardapio");
+            const prevCardapio = selCardapio.value;
+            selCardapio.innerHTML = `<option value="">-- Selecione um item --</option>` +
+                estadoAdmin.cardapio.map(c => `<option value="${c.id_item}">#${c.id_item} - ${c.nome_item}</option>`).join("");
+            if (prevCardapio) selCardapio.value = prevCardapio;
+
+            const selCupom = document.getElementById("selectEditarCupom");
+            const prevCupom = selCupom.value;
+            selCupom.innerHTML = `<option value="">-- Selecione um cupom --</option>` +
+                estadoAdmin.cupons.map(cp => `<option value="${cp.id_cupom}">#${cp.id_cupom} - ${cp.nome_cupom} (${Number(cp.ativo) === 1 ? "Ativo" : "Inativo"})</option>`).join("");
+            if (prevCupom) selCupom.value = prevCupom;
+        }
+
+        document.querySelectorAll(".nav-btn[data-secao]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".nav-btn[data-secao]").forEach(b => b.classList.remove("ativo"));
+                document.querySelectorAll(".secao").forEach(s => s.classList.remove("ativo"));
+                btn.classList.add("ativo");
+                document.getElementById(`secao-${btn.dataset.secao}`)?.classList.add("ativo");
+            });
+        });
+
+        document.getElementById("selectEditarMural").addEventListener("change", (e) => {
+            const item = estadoAdmin.mural.find(m => Number(m.id_desenho) === Number(e.target.value));
+            if (!item) return;
+            document.getElementById("editMuralArtista").value = item.artista || "";
+            document.getElementById("editMuralData").value = item.data_desenho || "";
+            document.getElementById("editMuralImgUrl").value = item.img_url_desenho || "";
+        });
+
+        document.getElementById("btnRemoverMural").addEventListener("click", async () => {
+            const select = document.getElementById("selectEditarMural");
+            const id = select.value;
+            if (!id) return mostrarFeedback("Selecione um desenho para remover.", true);
+
+            if (!confirm("Tem certeza que deseja remover este desenho do mural?")) return;
+
+            const resp = await fetch(`${ADMIN_API_URL}/admin/mural/${id}`, {
+                method: "DELETE",
+                headers: headersAuth()
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao remover desenho.", true);
+
+            document.getElementById("formEditarMural").reset();
+            select.value = "";
+            mostrarFeedback("Desenho removido do mural!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("selectEditarCardapio").addEventListener("change", (e) => {
+            const item = estadoAdmin.cardapio.find(c => Number(c.id_item) === Number(e.target.value));
+            if (!item) return;
+            document.getElementById("editCardapioNome").value = item.nome_item || "";
+            document.getElementById("editCardapioPreco").value = item.preco_item ?? "";
+            document.getElementById("editCardapioIngredientes").value = item.ingredientes_item || "";
+            document.getElementById("editCardapioTempo").value = item.tempo_preparo_item ?? "";
+            document.getElementById("editCardapioImgUrl").value = item.img_url_item || "";
+        });
+
+        document.getElementById("btnRemoverCardapio").addEventListener("click", async () => {
+            const select = document.getElementById("selectEditarCardapio");
+            const id = select.value;
+            if (!id) return mostrarFeedback("Selecione um item para remover.", true);
+
+            if (!confirm("Tem certeza que deseja remover este item do cardápio?")) return;
+
+            const resp = await fetch(`${ADMIN_API_URL}/admin/cardapio/${id}`, {
+                method: "DELETE",
+                headers: headersAuth()
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao remover item.", true);
+
+            document.getElementById("formEditarCardapio").reset();
+            select.value = "";
+            mostrarFeedback("Item removido do cardápio!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("selectEditarCupom").addEventListener("change", (e) => {
+            const item = estadoAdmin.cupons.find(cp => Number(cp.id_cupom) === Number(e.target.value));
+            if (!item) return;
+            document.getElementById("editCupomNome").value = item.nome_cupom || "";
+            document.getElementById("editCupomDesconto").value = item.desconto ?? "";
+            document.getElementById("editCupomAtivo").checked = Number(item.ativo) === 1;
+        });
+
+        document.getElementById("formCriarMural").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const payload = {
+                artista: document.getElementById("muralArtista").value.trim(),
+                data_desenho: document.getElementById("muralData").value.trim(),
+                img_url_desenho: document.getElementById("muralImgUrl").value.trim()
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/mural`, {
+                method: "POST",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao adicionar desenho.", true);
+            e.target.reset();
+            mostrarFeedback("Desenho adicionado ao mural!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("formEditarMural").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const id = document.getElementById("selectEditarMural").value;
+            if (!id) return mostrarFeedback("Selecione um desenho para editar.", true);
+            const payload = {
+                artista: document.getElementById("editMuralArtista").value.trim(),
+                data_desenho: document.getElementById("editMuralData").value.trim(),
+                img_url_desenho: document.getElementById("editMuralImgUrl").value.trim()
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/mural/${id}`, {
+                method: "PUT",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao editar desenho.", true);
+            mostrarFeedback("Desenho atualizado!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("formCriarCardapio").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const payload = {
+                nome_item: document.getElementById("cardapioNome").value.trim(),
+                preco_item: Number(document.getElementById("cardapioPreco").value),
+                ingredientes_item: document.getElementById("cardapioIngredientes").value.trim(),
+                tempo_preparo_item: Number(document.getElementById("cardapioTempo").value),
+                img_url_item: document.getElementById("cardapioImgUrl").value.trim()
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/cardapio`, {
+                method: "POST",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao adicionar item.", true);
+            e.target.reset();
+            mostrarFeedback("Item adicionado ao cardápio!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("formEditarCardapio").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const id = document.getElementById("selectEditarCardapio").value;
+            if (!id) return mostrarFeedback("Selecione um item para editar.", true);
+            const payload = {
+                nome_item: document.getElementById("editCardapioNome").value.trim(),
+                preco_item: Number(document.getElementById("editCardapioPreco").value),
+                ingredientes_item: document.getElementById("editCardapioIngredientes").value.trim(),
+                tempo_preparo_item: Number(document.getElementById("editCardapioTempo").value),
+                img_url_item: document.getElementById("editCardapioImgUrl").value.trim()
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/cardapio/${id}`, {
+                method: "PUT",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao editar item.", true);
+            mostrarFeedback("Item do cardápio atualizado!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("formCriarCupom").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const payload = {
+                nome_cupom: document.getElementById("cupomNome").value.trim(),
+                desconto: Number(document.getElementById("cupomDesconto").value),
+                ativo: document.getElementById("cupomAtivo").checked ? 1 : 0
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/cupons`, {
+                method: "POST",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao criar cupom.", true);
+            e.target.reset();
+            document.getElementById("cupomAtivo").checked = true;
+            mostrarFeedback("Cupom criado!");
+            carregarDadosAdmin();
+        });
+
+        document.getElementById("formEditarCupom").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const id = document.getElementById("selectEditarCupom").value;
+            if (!id) return mostrarFeedback("Selecione um cupom para editar.", true);
+            const payload = {
+                nome_cupom: document.getElementById("editCupomNome").value.trim(),
+                desconto: Number(document.getElementById("editCupomDesconto").value),
+                ativo: document.getElementById("editCupomAtivo").checked ? 1 : 0
+            };
+            const resp = await fetch(`${ADMIN_API_URL}/admin/cupons/${id}`, {
+                method: "PUT",
+                headers: headersAuth(),
+                body: JSON.stringify(payload)
+            });
+            const dados = await resp.json();
+            if (!resp.ok) return mostrarFeedback(dados.erro || "Erro ao editar cupom.", true);
+            mostrarFeedback("Cupom atualizado!");
+            carregarDadosAdmin();
+        });
+
+        document.addEventListener("DOMContentLoaded", carregarDadosAdmin);
+    </script>
+</body>
+
+</html>
